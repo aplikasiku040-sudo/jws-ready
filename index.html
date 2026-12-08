@@ -30,9 +30,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .toast.tampil{transform:translate(-50%,0)}.toast.ok{background:var(--daun);color:#fff}.toast.gagal{background:#8E2F2F;color:#fff}
 .putar{width:16px;height:16px;border:2.5px solid var(--daun);border-top-color:transparent;border-radius:50%;animation:p .8s linear infinite}
 @keyframes p{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.toast{transition:none}.putar{animation:none}}
+.papan{position:fixed;inset:0;background:rgba(20,50,43,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:8}
+.papan.tampil{display:flex}.papan div{background:var(--kertas);border-radius:22px;padding:26px 22px;max-width:460px;width:100%;border-top:6px solid var(--emas)}
+.papan h3{font-size:1.7rem;font-weight:800;color:var(--hijau);margin-bottom:12px}.papan p{font-size:1.1rem;line-height:1.6}
 .status{font-size:.85rem;color:var(--redup);margin-top:10px;min-height:1.2em}
 </style></head><body>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="papan" id="papan" role="alertdialog" aria-labelledby="pJudul"><div><h3 id="pJudul"></h3><p id="pTeks"></p><button id="pTutup">Tutup</button></div></div>
 <header>
   <div class="judul"><b>JADWAL WAKTU SHOLAT</b><span>READY ELECTRONIC</span></div>
   <div class="lok">Wilayah <b id="lokasi">belum dipilih</b></div>
@@ -51,6 +55,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <select id="menit"><option value="5">5 menit</option><option value="10" selected>10 menit</option><option value="15">15 menit</option><option value="30">30 menit</option></select>
   <label for="suara">Suara pengumuman</label>
   <select id="suara"><option value="1">Nyala</option><option value="0">Mati</option></select>
+  <label for="imsak">Pengingat Imsak</label>
+  <select id="imsak"><option value="1">Nyala</option><option value="0">Mati</option></select>
+  <label for="dhuha">Pengingat Dhuha</label>
+  <select id="dhuha"><option value="1">Nyala</option><option value="0">Mati</option></select>
   <button id="simpan">Simpan pengaturan</button>
   <button class="kedua" id="tes">Tes pengumuman</button>
   <div class="status" id="status"></div>
@@ -62,7 +70,7 @@ const WAJIB=['subuh','dzuhur','ashar','maghrib','isya'];
 const $=id=>document.getElementById(id);
 const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let device=ls.get('device')||('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));ls.set('device',device);
-let atur=ls.get('atur')||{kota_id:'',kota_nama:'',menit:10,suara:'1'};
+let atur=ls.get('atur')||{kota_id:'',kota_nama:'',menit:10,suara:'1',imsak:'0',dhuha:'0'};
 let daftarKota=[],jadwalBulan=ls.get('jadwal')||null,sudah=ls.get('sudah')||{},actx;
 
 const api=q=>fetch(GAS_URL+'?'+new URLSearchParams(q)).then(r=>r.json());
@@ -115,7 +123,11 @@ function bicara(teks){
   const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('id')&&/female|wanita|gadis|damayanti/i.test(v.name))||speechSynthesis.getVoices().find(v=>v.lang.startsWith('id'));
   if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);
 }
+let tp;function tampilPapan(judul,teks){$('pJudul').textContent=judul;$('pTeks').textContent=teks;
+  $('papan').classList.add('tampil');clearTimeout(tp);tp=setTimeout(tutupPapan,120000);}
+function tutupPapan(){$('papan').classList.remove('tampil');if('speechSynthesis' in window)speechSynthesis.cancel();}
 async function umumkan(judul,teks){
+  tampilPapan(judul,teks);
   if(atur.suara==='1'){bunyiChime();setTimeout(()=>bicara(teks),2200)}
   if('Notification' in window&&Notification.permission==='granted'){
     const reg=await navigator.serviceWorker?.getRegistration();
@@ -126,14 +138,14 @@ async function umumkan(judul,teks){
 const wil=()=>atur.kota_nama?' untuk wilayah '+atur.kota_nama.toLowerCase()+' dan sekitarnya':'';
 function cekPengingat(){
   const now=new Date(),j=hariIni();if(!j)return;const hari=tglKunci(now),m=Number(atur.menit)||10;
+  const sekali=(id,t,judul,teks)=>{if(now>=t&&now<t.getTime()+60000&&!sudah[id]){sudah[id]=1;umumkan(judul,teks)}};
   for(const k of WAJIB){
-    const t=jam(now,j[k]),pre=new Date(t-m*60000);
-    const id1=hari+k+'pre',id2=hari+k;
-    if(now>=pre&&now<pre.getTime()+60000&&!sudah[id1]){sudah[id1]=1;
-      umumkan('Menjelang '+NAMA[k],`Bapak dan Ibu yang kami hormati, ${m} menit lagi akan memasuki waktu sholat ${NAMA[k]}${wil()}. Mohon bersiap dan mengambil air wudhu. Terima kasih.`)}
-    if(now>=t&&now<t.getTime()+60000&&!sudah[id2]){sudah[id2]=1;
-      umumkan('Waktu '+NAMA[k],`Bapak dan Ibu yang kami hormati, saat ini telah tiba waktu sholat ${NAMA[k]}${wil()}, pukul ${j[k]}. Selamat menunaikan ibadah sholat.`)}
+    const t=jam(now,j[k]);
+    sekali(hari+k+'pre',new Date(t-m*60000),'Menjelang '+NAMA[k],`Bapak dan Ibu yang kami hormati, ${m} menit lagi akan memasuki waktu sholat ${NAMA[k]}${wil()}. Mohon bersiap dan mengambil air wudhu. Terima kasih.`);
+    sekali(hari+k,t,'Waktu '+NAMA[k],`Bapak dan Ibu yang kami hormati, saat ini telah tiba waktu sholat ${NAMA[k]}${wil()}, pukul ${j[k]}. Selamat menunaikan ibadah sholat.`);
   }
+  if(atur.imsak==='1')sekali(hari+'imsak',jam(now,j.imsak),'Waktu Imsak',`Bapak dan Ibu yang kami hormati, saat ini telah memasuki waktu imsak${wil()}, pukul ${j.imsak}. Waktu sholat Subuh akan tiba pukul ${j.subuh}. Terima kasih.`);
+  if(atur.dhuha==='1')sekali(hari+'dhuha',jam(now,j.dhuha),'Waktu Dhuha',`Bapak dan Ibu yang kami hormati, saat ini telah memasuki waktu sholat Dhuha${wil()}, pukul ${j.dhuha}. Selamat menunaikan sholat Dhuha.`);
   Object.keys(sudah).forEach(x=>{if(!x.startsWith(hari))delete sudah[x]});ls.set('sudah',sudah);
 }
 function detik(){
@@ -145,6 +157,7 @@ function detik(){
   if(new Date().getSeconds()===0)tampil();
 }
 
+$('pTutup').onclick=tutupPapan;
 $('aktifkan').onclick=async()=>{
   actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
   if('Notification' in window){const p=await Notification.requestPermission();
@@ -156,7 +169,7 @@ $('tes').onclick=()=>{actx=actx||new (window.AudioContext||window.webkitAudioCon
 $('simpan').onclick=async()=>{
   const k=daftarKota.find(x=>x.lokasi.toLowerCase()===$('cari').value.trim().toLowerCase());
   if(!k)return status('Pilih kota dari daftar yang muncul saat mengetik.');
-  atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value};ls.set('atur',atur);
+  atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value,imsak:$('imsak').value,dhuha:$('dhuha').value};ls.set('atur',atur);
   const tb=$('simpan');tb.disabled=true;jadwalBulan=null;status('');toast('Menyimpan pengaturan…');
   try{await muatJadwal();const r=await api({action:'simpan',device,...atur});
     r.ok?toast('Pengaturan tersimpan','ok'):toast('Gagal menyimpan: '+r.error,'gagal');}
@@ -167,8 +180,8 @@ $('simpan').onclick=async()=>{
 (async()=>{
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   speechSynthesis?.getVoices();
-  if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0'};ls.set('atur',atur)}}catch(e){}}
-  $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;
+  if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
+  $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';
   tampil();muatKota();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
