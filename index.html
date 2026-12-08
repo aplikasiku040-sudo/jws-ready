@@ -52,7 +52,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .lRedup{position:absolute;inset:0;background:#050806;color:#6d7a72;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(1.6rem,4vw,3.6rem);font-weight:700;gap:2vh}
 .lRedup small{font-size:.45em;font-weight:400}.layar.sholat .lRedup{display:flex}
 .toast{visibility:hidden}.toast.tampil{visibility:visible}
-.lKeluar{opacity:0!important;transition:opacity .2s}.lKeluar:hover,.lKeluar:focus-visible{opacity:.85!important}
+.lKeluar{opacity:0!important;transition:opacity .2s}.lKeluar:hover,.lKeluar:focus-visible,.layar.lihat .lKeluar{opacity:.9!important}
+@media(pointer:coarse){.lKeluar{padding:10px 18px;font-size:1rem;background:rgba(0,0,0,.35)}}
 textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:12px;font:inherit;background:#fff;resize:vertical}
 .bantu{font-size:.8rem;color:var(--redup);margin-top:4px}
 .status{font-size:.85rem;color:var(--redup);margin-top:10px;min-height:1.2em}
@@ -191,7 +192,7 @@ function detikLayar(){const now=new Date(),j=hariIni(),b=berikutnya(),f=fase(),L
   if(f.f==='sholat')$('lRedupJudul').textContent='Sholat '+nm(f.k,now)+' sedang berlangsung';
   if(j)$('lGrid').innerHTML=['imsak','subuh','terbit','dzuhur','ashar','maghrib','isya'].map(k=>`<div class="${b&&b.k===k?'aktif':''}"><span>${nm(k,now)}</span><b>${j[k]}</b></div>`).join('')}
 async function bukaLayar(){layarAktif=true;document.body.style.overflow='hidden';$('layar').classList.add('tampil');isiLayar();detikLayar();if(location.hash!=='#layar')location.hash='layar';
-  try{await document.documentElement.requestFullscreen?.()}catch(e){}try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}}
+  if(matchMedia('(pointer:fine)').matches){try{await document.documentElement.requestFullscreen?.()}catch(e){}}try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}}
 function tutupLayar(){layarAktif=false;document.body.style.overflow='';$('layar').classList.remove('tampil');if(location.hash==='#layar')history.replaceState(null,'',location.pathname);
   try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}try{kunciLayar&&kunciLayar.release()}catch(e){}}
 document.addEventListener('visibilitychange',async()=>{if(layarAktif&&document.visibilityState==='visible')try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}});
@@ -257,6 +258,7 @@ function detik(){
 }
 
 $('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('lKeluar').onclick=tutupLayar;
+let tk;$('layar').addEventListener('pointerdown',e=>{if(e.target.id==='lKeluar')return;$('layar').classList.add('lihat');clearTimeout(tk);tk=setTimeout(()=>$('layar').classList.remove('lihat'),5000)});
 window.addEventListener('hashchange',()=>location.hash==='#layar'?bukaLayar():layarAktif&&tutupLayar());
 $('aktifkan').onclick=async()=>{
   actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
