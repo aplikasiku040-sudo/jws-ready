@@ -33,6 +33,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .papan{position:fixed;inset:0;background:rgba(20,50,43,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:8}
 .papan.tampil{display:flex}.papan div{background:var(--kertas);border-radius:22px;padding:26px 22px;max-width:460px;width:100%;border-top:6px solid var(--emas)}
 .papan h3{font-size:1.7rem;font-weight:800;color:var(--hijau);margin-bottom:12px}.papan p{font-size:1.1rem;line-height:1.6}
+.koreksi input[type=checkbox]{width:auto;margin-right:6px;accent-color:var(--daun)}
 .koreksi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.koreksi label{margin:0;font-size:.8rem}
 .layar{position:fixed;inset:0;background:var(--hijau);color:#fff;display:none;grid-template-rows:auto 1fr auto auto;gap:2vh;padding:3vh 3vw calc(3vh + env(safe-area-inset-bottom));z-index:7;overflow:hidden}
 .layar.tampil{display:grid}
@@ -94,6 +95,16 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   <select id="imsak"><option value="1">Nyala</option><option value="0">Mati</option></select>
   <label for="dhuha">Pengingat Dhuha</label>
   <select id="dhuha"><option value="1">Nyala</option><option value="0">Mati</option></select>
+  <h2>Tartil sebelum sholat</h2>
+  <label for="tOn">Putar tartil</label>
+  <select id="tOn"><option value="0">Mati</option><option value="1">Nyala</option></select>
+  <label for="tQari">Qari</label><select id="tQari"><option value="">Memuat daftar qari…</option></select>
+  <label for="tSurah">Surah</label><select id="tSurah"><option value="acak">Acak surah pendek (Juz 30)</option></select>
+  <label for="tMenit">Mulai diputar</label>
+  <select id="tMenit"><option value="5">5 menit sebelum waktu sholat</option><option value="10">10 menit sebelum waktu sholat</option><option value="15">15 menit sebelum waktu sholat</option><option value="20">20 menit sebelum waktu sholat</option><option value="30">30 menit sebelum waktu sholat</option></select>
+  <label>Diputar sebelum</label><div class="koreksi" id="tWaktu"></div>
+  <div style="display:flex;gap:8px"><button class="kedua" id="tTes">Tes putar</button><button class="kedua" id="tStop">Hentikan</button></div>
+  <div class="bantu">Tartil otomatis berhenti saat waktu sholat tiba, dan suaranya dikecilkan sementara saat ada pengumuman.</div>
   <label>Koreksi menit agar sama dengan masjid setempat (boleh minus)</label>
   <div class="koreksi" id="koreksi"></div>
   <button id="simpan">Simpan pengaturan</button>
@@ -154,6 +165,26 @@ async function muatJadwal(){
 const geser=(hm,m)=>{m=Number(m)||0;if(!m||!hm)return hm;const[h,i]=hm.split(':').map(Number);const t=(h*60+i+m+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
 function hariIni(d=new Date()){const h=jadwalBulan&&jadwalBulan.hari.find(x=>x.date===tglKunci(d));if(!h)return h;
   const k=atur.koreksi||{},o={...h};Object.keys(NAMA).forEach(n=>o[n]=geser(h[n],k[n]));return o}
+let tartilData=ls.get('tartilData')||null,tartilAktif=null;const audioT=new Audio();audioT.preload='none';
+const T_AWAL={on:'0',qari:'',surah:'acak',menit:10,waktu:['subuh','maghrib']};
+const tCfg=()=>({...T_AWAL,...(atur.tartil||{})});
+async function muatTartil(){if(!tartilData){try{const r=await api({action:'tartil'});if(r.ok){tartilData=r.data;ls.set('tartilData',tartilData)}}catch(e){}}isiTartil()}
+function isiTartil(){const c=tCfg();$('tOn').value=c.on;$('tMenit').value=c.menit;
+  $('tWaktu').innerHTML=WAJIB.map(k=>`<label><input type="checkbox" data-w="${k}" ${c.waktu.includes(k)?'checked':''}>${NAMA[k]}</label>`).join('');
+  if(!tartilData)return;const q=tartilData.qari;
+  $('tQari').innerHTML=q.map(x=>`<option value="${x.s}">${x.n}</option>`).join('');
+  $('tQari').value=c.qari&&q.some(x=>x.s===c.qari)?c.qari:((q.find(x=>/afasy/i.test(x.n))||q[0]||{}).s||'');
+  $('tSurah').innerHTML='<option value="acak">Acak surah pendek (Juz 30)</option>'+tartilData.surah.map((n,i)=>`<option value="${i+1}">${i+1}. ${n}</option>`).join('');
+  $('tSurah').value=c.surah}
+function bacaTartil(){return{on:$('tOn').value,qari:$('tQari').value,surah:$('tSurah').value,menit:Number($('tMenit').value)||10,
+  waktu:[...document.querySelectorAll('#tWaktu input:checked')].map(i=>i.dataset.w)}}
+const namaSurah=n=>(tartilData&&tartilData.surah[n-1])||('Surah '+n);
+function putarTartil(c,k,n){const server=c.qari||$('tQari').value;if(!server)return status('Daftar qari belum termuat.');
+  n=n||(c.surah==='acak'?78+Math.floor(Math.random()*37):Number(c.surah));
+  audioT.src=server+String(n).padStart(3,'0')+'.mp3';audioT.volume=1;tartilAktif={k,n,c};
+  audioT.play().catch(()=>status('Tartil belum bisa diputar. Ketuk "Aktifkan notifikasi dan suara" dulu.'))}
+audioT.onended=()=>{const a=tartilAktif;if(a)putarTartil(a.c,a.k,a.c.surah==='acak'?0:a.n%114+1)};
+function stopTartil(){tartilAktif=null;audioT.pause();audioT.removeAttribute('src');audioT.load()}
 const KOR=['imsak','subuh','dzuhur','ashar','maghrib','isya'];
 function isiKoreksi(){const k=atur.koreksi||{};$('koreksi').innerHTML=KOR.map(n=>`<label>${NAMA[n]}<input type="number" min="-30" max="30" step="1" data-k="${n}" value="${Number(k[n])||0}"></label>`).join('')}
 function bacaKoreksi(){const o={};document.querySelectorAll('#koreksi input').forEach(i=>{const v=parseInt(i.value)||0;if(v)o[i.dataset.k]=Math.max(-30,Math.min(30,v))});return o}
@@ -212,7 +243,7 @@ function detikLayar(){const now=new Date(),j=hariIni(),b=berikutnya(),f=fase(),L
   $('lTgl').innerHTML=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'<br>'+teksHijri(now);
   if(f.f==='iqomah'){const s=Math.ceil(f.sisa/1000);$('lJam').textContent=pad(Math.floor(s/60))+':'+pad(s%60);$('lInfo').textContent='Iqomah '+nm(f.k,now)}
   else{$('lJam').textContent=pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
-    if(b){const s=Math.max(0,Math.floor((b.t-now)/1000));$('lInfo').textContent='Menuju '+nm(b.k,b.t)+' '+pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)}}
+    if(b){const s=Math.max(0,Math.floor((b.t-now)/1000));$('lInfo').textContent='Menuju '+nm(b.k,b.t)+' '+pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)+(tartilAktif?'  ✦  Tartil '+namaSurah(tartilAktif.n):'')}}
   if(f.f==='sholat')$('lRedupJudul').textContent='Sholat '+nm(f.k,now)+' sedang berlangsung';
   if(j)$('lGrid').innerHTML=['imsak','subuh','terbit','dhuha','dzuhur','ashar','maghrib','isya'].map(k=>`<div class="${b&&b.k===k?'aktif':''}"><span>${nm(k,now)}</span><b>${j[k]}</b></div>`).join('')}
 async function bukaLayar(){layarAktif=true;document.body.style.overflow='hidden';$('layar').classList.add('tampil');isiLayar();detikLayar();if(location.hash!=='#layar')location.hash='layar';
@@ -252,6 +283,7 @@ let tp;function tampilPapan(judul,teks){$('pJudul').textContent=judul;$('pTeks')
 function tutupPapan(){$('papan').classList.remove('tampil');if('speechSynthesis' in window)speechSynthesis.cancel();}
 async function umumkan(judul,teks){
   tampilPapan(judul,teks);
+  if(!audioT.paused){audioT.volume=.15;setTimeout(()=>audioT.volume=1,20000)}
   if(atur.suara==='1'){bunyiChime();setTimeout(()=>bicara(teks),2200)}
   if('Notification' in window&&Notification.permission==='granted'){
     const reg=await navigator.serviceWorker?.getRegistration();
@@ -270,6 +302,10 @@ function cekPengingat(){
   }
   if(atur.imsak==='1')sekali(hari+'imsak',jam(now,j.imsak),'Waktu Imsak',`Bapak dan Ibu yang kami hormati, saat ini telah memasuki waktu imsak${wil()}, pukul ${j.imsak}. Waktu sholat Subuh akan tiba pukul ${j.subuh}. Terima kasih.`);
   if(atur.dhuha==='1')sekali(hari+'dhuha',jam(now,j.dhuha),'Waktu Dhuha',`Bapak dan Ibu yang kami hormati, saat ini telah memasuki waktu sholat Dhuha${wil()}, pukul ${j.dhuha}. Selamat menunaikan sholat Dhuha.`);
+  const tc=tCfg();
+  for(const k of WAJIB){const t=jam(now,j[k]),mulai=new Date(t-(Number(tc.menit)||10)*60000);
+    if(tartilAktif&&tartilAktif.k===k&&now>=t)stopTartil();
+    if(tc.on==='1'&&tc.waktu.includes(k)&&now>=mulai&&now<t&&!tartilAktif&&!sudah[hari+k+'tartil']){sudah[hari+k+'tartil']=1;putarTartil(tc,k)}}
   Object.keys(sudah).forEach(x=>{if(!x.startsWith(hari))delete sudah[x]});ls.set('sudah',sudah);
 }
 function detik(){
@@ -281,7 +317,8 @@ function detik(){
   if(new Date().getSeconds()===0)tampil();
 }
 
-$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('pakaiKode').onclick=pakaiKode;
+$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('pakaiKode').onclick=pakaiKode;$('tStop').onclick=stopTartil;
+$('tTes').onclick=()=>{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();putarTartil(bacaTartil(),null)};
 function aturPanel(buka){const p=$('panelPengaturan'),t=$('togglePengaturan');p.hidden=!buka;t.setAttribute('aria-expanded',buka);
   t.textContent=buka?'Tutup menu pengaturan':'Buka menu pengaturan';if(buka)p.scrollIntoView({behavior:'smooth',block:'start'});else t.scrollIntoView({block:'center'})}
 $('togglePengaturan').onclick=()=>aturPanel($('panelPengaturan').hidden);$('tutupPengaturan').onclick=()=>aturPanel(false);$('lKeluar').onclick=tutupLayar;
@@ -298,9 +335,9 @@ $('tes').onclick=()=>{actx=actx||new (window.AudioContext||window.webkitAudioCon
 $('simpan').onclick=async()=>{
   const k=daftarKota.find(x=>x.lokasi.toLowerCase()===$('cari').value.trim().toLowerCase());
   if(!k)return status('Pilih kota dari daftar yang muncul saat mengetik.');
-  atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value,imsak:$('imsak').value,dhuha:$('dhuha').value,koreksi:bacaKoreksi()};ls.set('atur',atur);
+  atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value,imsak:$('imsak').value,dhuha:$('dhuha').value,koreksi:bacaKoreksi(),tartil:bacaTartil()};if(atur.tartil.on!=='1')stopTartil();ls.set('atur',atur);
   const tb=$('simpan');tb.disabled=true;jadwalBulan=null;status('');toast('Menyimpan pengaturan…');
-  try{await muatJadwal();const r=await api({action:'simpan',device,...atur,koreksi:JSON.stringify(atur.koreksi||{})});
+  try{await muatJadwal();const r=await api({action:'simpan',device,...atur,koreksi:JSON.stringify(atur.koreksi||{}),tartil:JSON.stringify(atur.tartil||{})});
     r.ok?toast('Pengaturan tersimpan','ok'):toast('Gagal menyimpan: '+r.error,'gagal');}
   catch(e){toast('Tersimpan di perangkat, server tidak terjangkau','gagal')}
   tb.disabled=false;
@@ -311,7 +348,7 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();isiFormMasjid();tulisKode();const tungguKota=muatKota();
+  tampil();isiFormMasjid();tulisKode();const tungguKota=muatKota();isiTartil();muatTartil();
   if(!atur.kota_id){await tungguKota;const k=daftarKota.find(x=>x.lokasi.toUpperCase()===KOTA_AWAL);
     if(k){atur={...atur,kota_id:k.id,kota_nama:k.lokasi};ls.set('atur',atur);$('cari').value=k.lokasi;tulisKode()}else aturPanel(true)}
   muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
