@@ -213,7 +213,7 @@ function detikLayar(){const now=new Date(),j=hariIni(),b=berikutnya(),f=fase(),L
   else{$('lJam').textContent=pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
     if(b){const s=Math.max(0,Math.floor((b.t-now)/1000));$('lInfo').textContent='Menuju '+nm(b.k,b.t)+' '+pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)}}
   if(f.f==='sholat')$('lRedupJudul').textContent='Sholat '+nm(f.k,now)+' sedang berlangsung';
-  if(j)$('lGrid').innerHTML=['imsak','subuh','terbit','dzuhur','ashar','maghrib','isya'].map(k=>`<div class="${b&&b.k===k?'aktif':''}"><span>${nm(k,now)}</span><b>${j[k]}</b></div>`).join('')}
+  if(j)$('lGrid').innerHTML=['imsak','subuh','terbit','dhuha','dzuhur','ashar','maghrib','isya'].map(k=>`<div class="${b&&b.k===k?'aktif':''}"><span>${nm(k,now)}</span><b>${j[k]}</b></div>`).join('')}
 async function bukaLayar(){layarAktif=true;document.body.style.overflow='hidden';$('layar').classList.add('tampil');isiLayar();detikLayar();if(location.hash!=='#layar')location.hash='layar';
   if(matchMedia('(pointer:fine)').matches){try{await document.documentElement.requestFullscreen?.()}catch(e){}}try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}}
 function tutupLayar(){layarAktif=false;document.body.style.overflow='';$('layar').classList.remove('tampil');if(location.hash==='#layar')history.replaceState(null,'',location.pathname);
