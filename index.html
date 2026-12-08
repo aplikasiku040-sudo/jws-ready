@@ -51,7 +51,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .lKeluar{position:absolute;top:8px;right:8px;width:auto;margin:0;padding:6px 12px;background:transparent;border:1px solid rgba(255,255,255,.3);font-size:.8rem;opacity:.35}
 .lRedup{position:absolute;inset:0;background:#050806;color:#6d7a72;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(1.6rem,4vw,3.6rem);font-weight:700;gap:2vh}
 .lRedup small{font-size:.45em;font-weight:400}.layar.sholat .lRedup{display:flex}
-@media(prefers-reduced-motion:reduce){.lRun span{animation:none;padding-left:1em}}
+.toast{visibility:hidden}.toast.tampil{visibility:visible}
+.lKeluar{opacity:0!important;transition:opacity .2s}.lKeluar:hover,.lKeluar:focus-visible{opacity:.85!important}
+textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:12px;font:inherit;background:#fff;resize:vertical}
+.bantu{font-size:.8rem;color:var(--redup);margin-top:4px}
 .status{font-size:.85rem;color:var(--redup);margin-top:10px;min-height:1.2em}
 </style></head><body>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -91,6 +94,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="koreksi" id="koreksi"></div>
   <button id="simpan">Simpan pengaturan</button>
   <button class="kedua" id="tes">Tes pengumuman</button>
+  <h2>Layar masjid</h2>
+  <label for="mNama">Nama masjid</label><input id="mNama" maxlength="80">
+  <label for="mAlamat">Alamat masjid</label><input id="mAlamat" maxlength="120">
+  <label for="mTeks">Running text</label>
+  <textarea id="mTeks" rows="4" maxlength="800" placeholder="Satu pengumuman per baris"></textarea>
+  <div class="bantu">Tulis satu pengumuman per baris. Semua baris akan berjalan bergantian di bawah jadwal.</div>
+  <label>Lama iqomah (menit)</label><div class="koreksi" id="mIqomah"></div>
+  <div class="koreksi" style="margin-top:10px">
+    <label>Lama sholat (menit)<input id="mLama" type="number" min="1" max="60"></label>
+    <label>Lama Jumat (menit)<input id="mJumat" type="number" min="1" max="120"></label>
+    <label>PIN admin<input id="mPin" type="password" inputmode="numeric" autocomplete="off"></label>
+  </div>
+  <button id="simpanMasjid">Simpan layar masjid</button>
   <div class="status" id="status"></div>
 </main>
 <script>
@@ -132,9 +148,22 @@ const KOR=['imsak','subuh','dzuhur','ashar','maghrib','isya'];
 function isiKoreksi(){const k=atur.koreksi||{};$('koreksi').innerHTML=KOR.map(n=>`<label>${NAMA[n]}<input type="number" min="-30" max="30" step="1" data-k="${n}" value="${Number(k[n])||0}"></label>`).join('')}
 function bacaKoreksi(){const o={};document.querySelectorAll('#koreksi input').forEach(i=>{const v=parseInt(i.value)||0;if(v)o[i.dataset.k]=Math.max(-30,Math.min(30,v))});return o}
 let masjid=ls.get('masjid')||{},layarAktif=false,kunciLayar;
-async function muatMasjid(){try{const r=await api({action:'masjid'});if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar()}}catch(e){}}
+async function muatMasjid(){try{const r=await api({action:'masjid'});if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar();isiFormMasjid()}}catch(e){}}
+function isiFormMasjid(){$('mNama').value=masjid.nama_masjid||'';$('mAlamat').value=masjid.alamat||'';$('mTeks').value=masjid.teks_berjalan||'';
+  $('mLama').value=masjid.lama_sholat??10;$('mJumat').value=masjid.lama_jumat??40;
+  $('mIqomah').innerHTML=WAJIB.map(k=>`<label>${NAMA[k]}<input type="number" min="0" max="30" data-iq="${k}" value="${masjid['iqomah_'+k]??8}"></label>`).join('')}
+async function simpanMasjid(){
+  const d={nama_masjid:$('mNama').value.trim(),alamat:$('mAlamat').value.trim(),teks_berjalan:$('mTeks').value.trim(),
+    lama_sholat:Number($('mLama').value)||10,lama_jumat:Number($('mJumat').value)||40};
+  document.querySelectorAll('#mIqomah input').forEach(i=>d['iqomah_'+i.dataset.iq]=Math.max(0,Number(i.value)||0));
+  const tb=$('simpanMasjid');tb.disabled=true;toast('Menyimpan layar masjid…');
+  try{const r=await api({action:'simpan_masjid',pin:$('mPin').value,...d});
+    if(r.ok){masjid={...masjid,...d};ls.set('masjid',masjid);isiLayar();toast('Layar masjid tersimpan','ok')}
+    else toast(r.error||'Gagal menyimpan','gagal')}
+  catch(e){toast('Gagal menyimpan, server tidak terjangkau','gagal')}
+  tb.disabled=false}
 function isiLayar(){$('lNama').textContent=masjid.nama_masjid||'Nama Masjid';$('lAlamat').textContent=masjid.alamat||atur.kota_nama||'';
-  const t=masjid.teks_berjalan||'';$('lRun').textContent=t;$('lRun').style.setProperty('--durasi',Math.max(15,t.length*0.25)+'s')}
+  const t=String(masjid.teks_berjalan||'').split('\n').map(x=>x.trim()).filter(Boolean).join('          ✦          ');$('lRun').textContent=t;$('lRun').style.setProperty('--durasi',Math.max(15,t.length*0.25)+'s')}
 const nm=(k,d)=>k==='dzuhur'&&d.getDay()===5?'Jumat':NAMA[k];
 function fase(){const now=new Date(),j=hariIni();if(!j)return{f:'biasa'};const jum=now.getDay()===5;
   for(const k of WAJIB){const t=jam(now,j[k]),fj=jum&&k==='dzuhur';
@@ -150,9 +179,9 @@ function detikLayar(){const now=new Date(),j=hariIni(),b=berikutnya(),f=fase(),L
     if(b){const s=Math.max(0,Math.floor((b.t-now)/1000));$('lInfo').textContent='Menuju '+nm(b.k,b.t)+' '+pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)}}
   if(f.f==='sholat')$('lRedupJudul').textContent='Sholat '+nm(f.k,now)+' sedang berlangsung';
   if(j)$('lGrid').innerHTML=['imsak','subuh','terbit','dzuhur','ashar','maghrib','isya'].map(k=>`<div class="${b&&b.k===k?'aktif':''}"><span>${nm(k,now)}</span><b>${j[k]}</b></div>`).join('')}
-async function bukaLayar(){layarAktif=true;$('layar').classList.add('tampil');isiLayar();detikLayar();if(location.hash!=='#layar')location.hash='layar';
+async function bukaLayar(){layarAktif=true;document.body.style.overflow='hidden';$('layar').classList.add('tampil');isiLayar();detikLayar();if(location.hash!=='#layar')location.hash='layar';
   try{await document.documentElement.requestFullscreen?.()}catch(e){}try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}}
-function tutupLayar(){layarAktif=false;$('layar').classList.remove('tampil');if(location.hash==='#layar')history.replaceState(null,'',location.pathname);
+function tutupLayar(){layarAktif=false;document.body.style.overflow='';$('layar').classList.remove('tampil');if(location.hash==='#layar')history.replaceState(null,'',location.pathname);
   try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}try{kunciLayar&&kunciLayar.release()}catch(e){}}
 document.addEventListener('visibilitychange',async()=>{if(layarAktif&&document.visibilityState==='visible')try{kunciLayar=await navigator.wakeLock?.request('screen')}catch(e){}});
 function jam(d,hhmm){const[h,m]=hhmm.split(':');const x=new Date(d);x.setHours(+h,+m,0,0);return x}
@@ -216,7 +245,7 @@ function detik(){
   if(new Date().getSeconds()===0)tampil();
 }
 
-$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('lKeluar').onclick=tutupLayar;
+$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('lKeluar').onclick=tutupLayar;
 window.addEventListener('hashchange',()=>location.hash==='#layar'?bukaLayar():layarAktif&&tutupLayar());
 $('aktifkan').onclick=async()=>{
   actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
@@ -242,6 +271,6 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();muatKota();muatMasjid();if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
+  tampil();isiFormMasjid();muatKota();muatMasjid();if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
