@@ -79,6 +79,9 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   <button id="aktifkan">Aktifkan notifikasi dan suara</button>
   <button class="kedua" id="bukaLayar">Buka mode layar masjid</button>
   <ul class="daftar" id="daftar" style="margin-top:14px"></ul>
+  <div class="status" id="status"></div>
+  <button class="kedua" id="togglePengaturan" aria-expanded="false" aria-controls="panelPengaturan">Buka menu pengaturan</button>
+  <div id="panelPengaturan" hidden>
   <h2>Pengaturan</h2>
   <label for="cari">Kabupaten / kota</label>
   <input id="cari" list="kota" placeholder="Ketik nama kota, mis. Sragen">
@@ -112,7 +115,8 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   </div>
   <button id="simpanMasjid">Simpan layar masjid</button>
   <div class="bantu" id="kodePerangkat" style="margin-top:10px"></div>
-  <div class="status" id="status"></div>
+  <button class="kedua" id="tutupPengaturan" style="margin-top:22px">Tutup menu pengaturan</button>
+  </div>
 </main>
 <script>
 const GAS_URL='https://script.google.com/macros/s/AKfycbzbneDKSoHxQjAqcieXPwPh1psRKI48vXGagJr3Z4vtmOAwNOVYKkfrSA5wsOoYHC8f1w/exec';
@@ -276,7 +280,10 @@ function detik(){
   if(new Date().getSeconds()===0)tampil();
 }
 
-$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('pakaiKode').onclick=pakaiKode;$('lKeluar').onclick=tutupLayar;
+$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('pakaiKode').onclick=pakaiKode;
+function aturPanel(buka){const p=$('panelPengaturan'),t=$('togglePengaturan');p.hidden=!buka;t.setAttribute('aria-expanded',buka);
+  t.textContent=buka?'Tutup menu pengaturan':'Buka menu pengaturan';if(buka)p.scrollIntoView({behavior:'smooth',block:'start'});else t.scrollIntoView({block:'center'})}
+$('togglePengaturan').onclick=()=>aturPanel($('panelPengaturan').hidden);$('tutupPengaturan').onclick=()=>aturPanel(false);$('lKeluar').onclick=tutupLayar;
 let tk;$('layar').addEventListener('pointerdown',e=>{if(e.target.id==='lKeluar')return;$('layar').classList.add('lihat');clearTimeout(tk);tk=setTimeout(()=>$('layar').classList.remove('lihat'),5000)});
 window.addEventListener('hashchange',()=>location.hash==='#layar'?bukaLayar():layarAktif&&tutupLayar());
 $('aktifkan').onclick=async()=>{
@@ -303,6 +310,6 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();isiFormMasjid();tulisKode();muatKota();muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
+  tampil();isiFormMasjid();tulisKode();if(!atur.kota_id)aturPanel(true);muatKota();muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
