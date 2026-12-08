@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .papan h3{font-size:1.7rem;font-weight:800;color:var(--hijau);margin-bottom:12px}.papan p{font-size:1.1rem;line-height:1.6}
 .koreksi input[type=checkbox]{width:auto;margin-right:6px;accent-color:var(--daun)}
 .koreksi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.koreksi label{margin:0;font-size:.8rem}
-.layar{position:fixed;inset:0;background:var(--hijau);color:#fff;display:none;grid-template-rows:auto 1fr auto auto;gap:2vh;padding:3vh 3vw calc(3vh + env(safe-area-inset-bottom));z-index:7;overflow:hidden}
+.layar{position:fixed;inset:0;background:var(--hijau);color:#fff;display:none;grid-template-rows:auto 1fr auto auto auto;gap:2vh;padding:3vh 3vw calc(3vh + env(safe-area-inset-bottom));z-index:7;overflow:hidden}
 .layar.tampil{display:grid}
 .lHead{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:2px solid var(--emas);padding-bottom:1.5vh}
 .lHead b{display:block;font-size:clamp(1.4rem,3.2vw,2.8rem);font-weight:800}.lHead span,.lTgl{opacity:.8;font-size:clamp(.9rem,1.6vw,1.4rem)}.lTgl{text-align:right}
@@ -49,6 +49,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .lGrid .aktif{background:var(--emas);color:var(--hijau)}
 .lRun{overflow:hidden;white-space:nowrap;background:rgba(0,0,0,.25);border-radius:10px;padding:1.2vh 0;font-size:clamp(1rem,2vw,1.7rem)}
 .lRun span{display:inline-block;padding-left:100%;animation:jalan var(--durasi,30s) linear infinite}@keyframes jalan{to{transform:translateX(-100%)}}
+.lMerek{text-align:center;font-size:clamp(.7rem,1.1vw,1rem);letter-spacing:3px;font-weight:600;color:var(--emas);opacity:.7;margin-top:-1vh}
 .lKeluar{position:absolute;top:8px;right:8px;width:auto;margin:0;padding:6px 12px;background:transparent;border:1px solid rgba(255,255,255,.3);font-size:.8rem;opacity:.35}
 .lRedup{position:absolute;inset:0;background:#050806;color:#6d7a72;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(1.6rem,4vw,3.6rem);font-weight:700;gap:2vh}
 .lRedup small{font-size:.45em;font-weight:400}.layar.sholat .lRedup{display:flex}
@@ -66,11 +67,12 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   <div class="lTengah"><div class="lJam" id="lJam">--:--</div><div class="lInfo" id="lInfo"></div></div>
   <div class="lGrid" id="lGrid"></div>
   <div class="lRun"><span id="lRun"></span></div>
+  <div class="lMerek">READY ELEKTRONIK</div>
   <button class="lKeluar" id="lKeluar">Keluar</button>
   <div class="lRedup"><span id="lRedupJudul">Sholat sedang berlangsung</span><small>Luruskan dan rapatkan shaf</small></div>
 </section>
 <header>
-  <div class="judul"><b>JADWAL WAKTU SHOLAT</b><span>READY ELECTRONIC</span></div>
+  <div class="judul"><b>JADWAL WAKTU SHOLAT</b><span>READY ELEKTRONIK</span></div>
   <div class="lok">Wilayah <b id="lokasi">belum dipilih</b></div>
   <div class="nama" id="berikut">—</div>
   <div class="hitung" id="hitung">--:--:--</div>
