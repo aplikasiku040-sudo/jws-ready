@@ -96,6 +96,10 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   <button id="simpan">Simpan pengaturan</button>
   <button class="kedua" id="tes">Tes pengumuman</button>
   <h2>Layar masjid</h2>
+  <label for="mKode">Kode masjid (opsional)</label>
+  <div style="display:flex;gap:8px"><input id="mKode" maxlength="30" placeholder="mis. ALIKHLAS-BLH" autocomplete="off" style="text-transform:uppercase">
+    <button class="kedua" id="pakaiKode" style="width:auto;margin:0;padding:0 18px">Pakai</button></div>
+  <div class="bantu">Isi kode yang sama di semua perangkat satu masjid (TV, PC, HP takmir) agar nama, alamat, running text dan iqomah ikut sama. Kosongkan lalu tekan Pakai untuk kembali ke pengaturan khusus perangkat ini.</div>
   <label for="mNama">Nama masjid</label><input id="mNama" maxlength="80">
   <label for="mAlamat">Alamat masjid</label><input id="mAlamat" maxlength="120">
   <label for="mTeks">Running text</label>
@@ -149,16 +153,31 @@ const KOR=['imsak','subuh','dzuhur','ashar','maghrib','isya'];
 function isiKoreksi(){const k=atur.koreksi||{};$('koreksi').innerHTML=KOR.map(n=>`<label>${NAMA[n]}<input type="number" min="-30" max="30" step="1" data-k="${n}" value="${Number(k[n])||0}"></label>`).join('')}
 function bacaKoreksi(){const o={};document.querySelectorAll('#koreksi input').forEach(i=>{const v=parseInt(i.value)||0;if(v)o[i.dataset.k]=Math.max(-30,Math.min(30,v))});return o}
 let masjid=ls.get('masjid')||{},layarAktif=false,kunciLayar;
-async function muatMasjid(){try{const r=await api({action:'masjid',device});if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar();isiFormMasjid()}}catch(e){}}
+let kodeMasjid=ls.get('kodeMasjid')||'';
+const kunciMasjid=()=>kodeMasjid?'M-'+kodeMasjid:device;
+function tulisKode(){$('mKode').value=kodeMasjid;$('kodePerangkat').textContent=kodeMasjid
+  ?'Perangkat ini memakai kode masjid '+kodeMasjid+'. Perubahan di sini ikut tampil di semua perangkat dengan kode yang sama.'
+  :'Kode perangkat ini: '+device+'. Pengaturan layar masjid berlaku khusus untuk perangkat ini.'}
+async function muatMasjid(isiForm){try{const r=await api({action:'masjid',device:kunciMasjid()});
+  if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar();if(isiForm)isiFormMasjid();return r}}catch(e){}}
+async function pakaiKode(){
+  const k=$('mKode').value.toUpperCase().replace(/[^A-Z0-9-]/g,'');
+  if(k&&k.length<4)return toast('Kode masjid minimal 4 huruf atau angka','gagal');
+  const lamaForm=bacaFormMasjid();kodeMasjid=k;ls.set('kodeMasjid',k);tulisKode();
+  toast(k?'Menghubungkan ke kode '+k+'…':'Kembali ke pengaturan perangkat…');
+  const r=await muatMasjid(true);
+  if(!r)return toast('Gagal memuat, server tidak terjangkau','gagal');
+  if(k&&r.baru){masjid={...masjid,...lamaForm};isiFormMasjid();toast('Kode '+k+' masih baru. Periksa data lalu tekan Simpan layar masjid','ok')}
+  else toast(k?'Terhubung ke kode masjid '+k:'Memakai pengaturan perangkat ini','ok')}
 function isiFormMasjid(){$('mNama').value=masjid.nama_masjid||'';$('mAlamat').value=masjid.alamat||'';$('mTeks').value=masjid.teks_berjalan||'';
   $('mLama').value=masjid.lama_sholat??10;$('mJumat').value=masjid.lama_jumat??40;
   $('mIqomah').innerHTML=WAJIB.map(k=>`<label>${NAMA[k]}<input type="number" min="0" max="30" data-iq="${k}" value="${masjid['iqomah_'+k]??8}"></label>`).join('')}
-async function simpanMasjid(){
-  const d={nama_masjid:$('mNama').value.trim(),alamat:$('mAlamat').value.trim(),teks_berjalan:$('mTeks').value.trim(),
+function bacaFormMasjid(){const d={nama_masjid:$('mNama').value.trim(),alamat:$('mAlamat').value.trim(),teks_berjalan:$('mTeks').value.trim(),
     lama_sholat:Number($('mLama').value)||10,lama_jumat:Number($('mJumat').value)||40};
-  document.querySelectorAll('#mIqomah input').forEach(i=>d['iqomah_'+i.dataset.iq]=Math.max(0,Number(i.value)||0));
+  document.querySelectorAll('#mIqomah input').forEach(i=>d['iqomah_'+i.dataset.iq]=Math.max(0,Number(i.value)||0));return d}
+async function simpanMasjid(){const d=bacaFormMasjid();
   const tb=$('simpanMasjid');tb.disabled=true;toast('Menyimpan layar masjid…');
-  try{const r=await api({action:'simpan_masjid',device,...d});
+  try{const r=await api({action:'simpan_masjid',...d,device:kunciMasjid()});
     if(r.ok){masjid={...masjid,...d};ls.set('masjid',masjid);isiLayar();toast('Layar masjid tersimpan','ok')}
     else toast(r.error||'Gagal menyimpan','gagal')}
   catch(e){toast('Gagal menyimpan, server tidak terjangkau','gagal')}
@@ -257,7 +276,7 @@ function detik(){
   if(new Date().getSeconds()===0)tampil();
 }
 
-$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('lKeluar').onclick=tutupLayar;
+$('pTutup').onclick=tutupPapan;$('bukaLayar').onclick=bukaLayar;$('simpanMasjid').onclick=simpanMasjid;$('pakaiKode').onclick=pakaiKode;$('lKeluar').onclick=tutupLayar;
 let tk;$('layar').addEventListener('pointerdown',e=>{if(e.target.id==='lKeluar')return;$('layar').classList.add('lihat');clearTimeout(tk);tk=setTimeout(()=>$('layar').classList.remove('lihat'),5000)});
 window.addEventListener('hashchange',()=>location.hash==='#layar'?bukaLayar():layarAktif&&tutupLayar());
 $('aktifkan').onclick=async()=>{
@@ -284,6 +303,6 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();isiFormMasjid();$('kodePerangkat').textContent='Kode perangkat ini: '+device+'. Pengaturan layar masjid berlaku khusus untuk perangkat ini.';muatKota();muatMasjid();if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
+  tampil();isiFormMasjid();tulisKode();muatKota();muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
