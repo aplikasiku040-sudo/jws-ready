@@ -105,9 +105,9 @@ textarea{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:1
   <div class="koreksi" style="margin-top:10px">
     <label>Lama sholat (menit)<input id="mLama" type="number" min="1" max="60"></label>
     <label>Lama Jumat (menit)<input id="mJumat" type="number" min="1" max="120"></label>
-    <label>PIN admin<input id="mPin" type="password" inputmode="numeric" autocomplete="off"></label>
   </div>
   <button id="simpanMasjid">Simpan layar masjid</button>
+  <div class="bantu" id="kodePerangkat" style="margin-top:10px"></div>
   <div class="status" id="status"></div>
 </main>
 <script>
@@ -149,7 +149,7 @@ const KOR=['imsak','subuh','dzuhur','ashar','maghrib','isya'];
 function isiKoreksi(){const k=atur.koreksi||{};$('koreksi').innerHTML=KOR.map(n=>`<label>${NAMA[n]}<input type="number" min="-30" max="30" step="1" data-k="${n}" value="${Number(k[n])||0}"></label>`).join('')}
 function bacaKoreksi(){const o={};document.querySelectorAll('#koreksi input').forEach(i=>{const v=parseInt(i.value)||0;if(v)o[i.dataset.k]=Math.max(-30,Math.min(30,v))});return o}
 let masjid=ls.get('masjid')||{},layarAktif=false,kunciLayar;
-async function muatMasjid(){try{const r=await api({action:'masjid'});if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar();isiFormMasjid()}}catch(e){}}
+async function muatMasjid(){try{const r=await api({action:'masjid',device});if(r.ok){masjid=r.data;ls.set('masjid',masjid);isiLayar();isiFormMasjid()}}catch(e){}}
 function isiFormMasjid(){$('mNama').value=masjid.nama_masjid||'';$('mAlamat').value=masjid.alamat||'';$('mTeks').value=masjid.teks_berjalan||'';
   $('mLama').value=masjid.lama_sholat??10;$('mJumat').value=masjid.lama_jumat??40;
   $('mIqomah').innerHTML=WAJIB.map(k=>`<label>${NAMA[k]}<input type="number" min="0" max="30" data-iq="${k}" value="${masjid['iqomah_'+k]??8}"></label>`).join('')}
@@ -158,7 +158,7 @@ async function simpanMasjid(){
     lama_sholat:Number($('mLama').value)||10,lama_jumat:Number($('mJumat').value)||40};
   document.querySelectorAll('#mIqomah input').forEach(i=>d['iqomah_'+i.dataset.iq]=Math.max(0,Number(i.value)||0));
   const tb=$('simpanMasjid');tb.disabled=true;toast('Menyimpan layar masjid…');
-  try{const r=await api({action:'simpan_masjid',pin:$('mPin').value,...d});
+  try{const r=await api({action:'simpan_masjid',device,...d});
     if(r.ok){masjid={...masjid,...d};ls.set('masjid',masjid);isiLayar();toast('Layar masjid tersimpan','ok')}
     else toast(r.error||'Gagal menyimpan','gagal')}
   catch(e){toast('Gagal menyimpan, server tidak terjangkau','gagal')}
@@ -284,6 +284,6 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();isiFormMasjid();muatKota();muatMasjid();if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
+  tampil();isiFormMasjid();$('kodePerangkat').textContent='Kode perangkat ini: '+device+'. Pengaturan layar masjid berlaku khusus untuk perangkat ini.';muatKota();muatMasjid();if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
