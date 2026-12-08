@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pengingat Waktu Sholat</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#14322B">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--hijau:#14322B;--daun:#2F5D50;--emas:#D9B45A;--kertas:#F2F0E9;--teks:#1B2420;--redup:#6B776F}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--kertas);color:var(--teks);min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--hijau);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 22px 34px;border-radius:0 0 28px 28px}
+.lok{font-size:.9rem;opacity:.8}.lok b{color:var(--emas);font-weight:600}
+.nama{font-size:2.6rem;font-weight:800;margin-top:14px;line-height:1}
+.hitung{font-size:3.4rem;font-weight:800;color:var(--emas);font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.ket{opacity:.75;font-size:.9rem}
+main{max-width:560px;margin:auto;padding:20px}
+.daftar{list-style:none;padding:0;background:#fff;border-radius:18px;overflow:hidden}
+.daftar li{display:flex;justify-content:space-between;padding:15px 20px;border-bottom:1px solid #E6E3DA;font-size:1.05rem}
+.daftar li:last-child{border:0}.daftar li.aktif{background:var(--daun);color:#fff;font-weight:700}
+.daftar li span:last-child{font-variant-numeric:tabular-nums}
+h2{font-size:1.05rem;margin:26px 0 10px}
+label{display:block;font-size:.85rem;color:var(--redup);margin:12px 0 5px}
+input,select{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radius:12px;font:inherit;background:#fff}
+button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;font:inherit;font-weight:700;cursor:pointer;background:var(--hijau);color:#fff}
+button.kedua{background:transparent;color:var(--hijau);border:1.5px solid var(--hijau)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--emas);outline-offset:2px}
+.status{font-size:.85rem;color:var(--redup);margin-top:10px;min-height:1.2em}
+</style></head><body>
+<header>
+  <div class="lok">Wilayah <b id="lokasi">belum dipilih</b></div>
+  <div class="nama" id="berikut">—</div>
+  <div class="hitung" id="hitung">--:--:--</div>
+  <div class="ket" id="tanggal"></div>
+</header>
+<main>
+  <button id="aktifkan">Aktifkan notifikasi dan suara</button>
+  <ul class="daftar" id="daftar"></ul>
+  <h2>Pengaturan</h2>
+  <label for="cari">Kabupaten / kota</label>
+  <input id="cari" list="kota" placeholder="Ketik nama kota, mis. Sragen">
+  <datalist id="kota"></datalist>
+  <label for="menit">Ingatkan sebelum waktu sholat</label>
+  <select id="menit"><option value="5">5 menit</option><option value="10" selected>10 menit</option><option value="15">15 menit</option><option value="30">30 menit</option></select>
+  <label for="suara">Suara pengumuman</label>
+  <select id="suara"><option value="1">Nyala</option><option value="0">Mati</option></select>
+  <button id="simpan">Simpan pengaturan</button>
+  <button class="kedua" id="tes">Tes pengumuman</button>
+  <div class="status" id="status"></div>
+</main>
+<script>
+const GAS_URL='https://script.google.com/macros/s/AKfycbzbneDKSoHxQjAqcieXPwPh1psRKI48vXGagJr3Z4vtmOAwNOVYKkfrSA5wsOoYHC8f1w/exec';
+const NAMA={imsak:'Imsak',subuh:'Subuh',terbit:'Terbit',dhuha:'Dhuha',dzuhur:'Dzuhur',ashar:'Ashar',maghrib:'Maghrib',isya:'Isya'};
+const WAJIB=['subuh','dzuhur','ashar','maghrib','isya'];
+const $=id=>document.getElementById(id);
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let device=ls.get('device')||('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));ls.set('device',device);
+let atur=ls.get('atur')||{kota_id:'',kota_nama:'',menit:10,suara:'1'};
+let daftarKota=[],jadwalBulan=ls.get('jadwal')||null,sudah=ls.get('sudah')||{},actx;
+
+const api=q=>fetch(GAS_URL+'?'+new URLSearchParams(q)).then(r=>r.json());
+const pad=n=>String(n).padStart(2,'0');
+const tglKunci=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const status=t=>$('status').textContent=t;
+
+async function muatKota(){
+  try{const r=await api({action:'kota'});daftarKota=r.data||[];
+    $('kota').innerHTML=daftarKota.map(k=>`<option value="${k.lokasi}">`).join('');}
+  catch(e){status('Daftar kota gagal dimuat. Periksa koneksi internet.')}
+}
+async function muatJadwal(){
+  if(!atur.kota_id)return;
+  const n=new Date(),kunci=atur.kota_id+'_'+n.getFullYear()+'_'+(n.getMonth()+1);
+  if(jadwalBulan&&jadwalBulan.kunci===kunci)return tampil();
+  try{const r=await api({action:'jadwal',id:atur.kota_id,tahun:n.getFullYear(),bulan:n.getMonth()+1});
+    if(!r.ok)throw r.error;
+    jadwalBulan={kunci,lokasi:r.data.lokasi,hari:r.data.jadwal};ls.set('jadwal',jadwalBulan);tampil();}
+  catch(e){status('Jadwal gagal dimuat: '+e)}
+}
+function hariIni(d=new Date()){return jadwalBulan&&jadwalBulan.hari.find(h=>h.date===tglKunci(d))}
+function jam(d,hhmm){const[h,m]=hhmm.split(':');const x=new Date(d);x.setHours(+h,+m,0,0);return x}
+function berikutnya(){
+  const now=new Date(),j=hariIni();if(!j)return null;
+  for(const k of WAJIB){const t=jam(now,j[k]);if(t>now)return{k,t}}
+  const bs=new Date(now);bs.setDate(bs.getDate()+1);const j2=hariIni(bs);
+  return j2?{k:'subuh',t:jam(bs,j2.subuh)}:null;
+}
+function tampil(){
+  const j=hariIni();$('lokasi').textContent=atur.kota_nama||'belum dipilih';
+  if(!j){$('daftar').innerHTML='';return}
+  $('tanggal').textContent=j.tanggal;
+  const b=berikutnya();
+  $('daftar').innerHTML=Object.keys(NAMA).map(k=>`<li class="${b&&b.k===k?'aktif':''}"><span>${NAMA[k]}</span><span>${j[k]}</span></li>`).join('');
+}
+
+function bunyiChime(){
+  if(!actx)return;const t=actx.currentTime;
+  [[784,0],[659,.55]].forEach(([f,s])=>{const o=actx.createOscillator(),g=actx.createGain();
+    o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+s);g.gain.exponentialRampToValueAtTime(.5,t+s+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,t+s+1.6);o.connect(g).connect(actx.destination);o.start(t+s);o.stop(t+s+1.7)});
+}
+function bicara(teks){
+  if(atur.suara!=='1'||!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(teks);u.lang='id-ID';u.rate=.92;u.pitch=1.1;
+  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('id')&&/female|wanita|gadis|damayanti/i.test(v.name))||speechSynthesis.getVoices().find(v=>v.lang.startsWith('id'));
+  if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+async function umumkan(judul,teks){
+  if(atur.suara==='1'){bunyiChime();setTimeout(()=>bicara(teks),2200)}
+  if('Notification' in window&&Notification.permission==='granted'){
+    const reg=await navigator.serviceWorker?.getRegistration();
+    const opsi={body:teks,icon:'icon.svg',tag:judul,requireInteraction:true,vibrate:[300,150,300]};
+    reg?reg.showNotification(judul,opsi):new Notification(judul,opsi);
+  }
+}
+const wil=()=>atur.kota_nama?' untuk wilayah '+atur.kota_nama.toLowerCase()+' dan sekitarnya':'';
+function cekPengingat(){
+  const now=new Date(),j=hariIni();if(!j)return;const hari=tglKunci(now),m=Number(atur.menit)||10;
+  for(const k of WAJIB){
+    const t=jam(now,j[k]),pre=new Date(t-m*60000);
+    const id1=hari+k+'pre',id2=hari+k;
+    if(now>=pre&&now<pre.getTime()+60000&&!sudah[id1]){sudah[id1]=1;
+      umumkan('Menjelang '+NAMA[k],`Bapak dan Ibu yang kami hormati, ${m} menit lagi akan memasuki waktu sholat ${NAMA[k]}${wil()}. Mohon bersiap dan mengambil air wudhu. Terima kasih.`)}
+    if(now>=t&&now<t.getTime()+60000&&!sudah[id2]){sudah[id2]=1;
+      umumkan('Waktu '+NAMA[k],`Bapak dan Ibu yang kami hormati, saat ini telah tiba waktu sholat ${NAMA[k]}${wil()}, pukul ${j[k]}. Selamat menunaikan ibadah sholat.`)}
+  }
+  Object.keys(sudah).forEach(x=>{if(!x.startsWith(hari))delete sudah[x]});ls.set('sudah',sudah);
+}
+function detik(){
+  const b=berikutnya();
+  if(b){const s=Math.max(0,Math.floor((b.t-new Date())/1000));$('berikut').textContent=NAMA[b.k];
+    $('hitung').textContent=pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);}
+  cekPengingat();
+  if(jadwalBulan&&!jadwalBulan.kunci.endsWith('_'+(new Date().getMonth()+1)))muatJadwal();
+  if(new Date().getSeconds()===0)tampil();
+}
+
+$('aktifkan').onclick=async()=>{
+  actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
+  if('Notification' in window){const p=await Notification.requestPermission();
+    status(p==='granted'?'Notifikasi dan suara aktif. Biarkan aplikasi tetap terbuka (boleh diminimalkan).':'Izin notifikasi ditolak. Aktifkan lewat pengaturan browser.');}
+  $('aktifkan').textContent='Notifikasi dan suara aktif';
+};
+$('tes').onclick=()=>{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();
+  umumkan('Tes pengingat',`Bapak dan Ibu yang kami hormati, ini adalah tes pengumuman waktu sholat${wil()}. Terima kasih.`)};
+$('simpan').onclick=async()=>{
+  const k=daftarKota.find(x=>x.lokasi.toLowerCase()===$('cari').value.trim().toLowerCase());
+  if(!k)return status('Pilih kota dari daftar yang muncul saat mengetik.');
+  atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value};ls.set('atur',atur);
+  jadwalBulan=null;status('Menyimpan…');await muatJadwal();
+  api({action:'simpan',device,...atur}).then(r=>status(r.ok?'Pengaturan disimpan.':'Gagal menyimpan ke server: '+r.error)).catch(()=>status('Tersimpan di perangkat. Server tidak terjangkau.'));
+};
+
+(async()=>{
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  speechSynthesis?.getVoices();
+  if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0'};ls.set('atur',atur)}}catch(e){}}
+  $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;
+  tampil();muatKota();await muatJadwal();setInterval(detik,1000);detik();
+})();
+</script></body></html>
