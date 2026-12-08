@@ -24,9 +24,17 @@ input,select{width:100%;padding:12px 14px;border:1.5px solid #D6D2C6;border-radi
 button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;font:inherit;font-weight:700;cursor:pointer;background:var(--hijau);color:#fff}
 button.kedua{background:transparent;color:var(--hijau);border:1.5px solid var(--hijau)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--emas);outline-offset:2px}
+.judul{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid rgba(217,180,90,.35)}
+.judul b{font-size:1.05rem;font-weight:800;letter-spacing:.5px}.judul span{font-size:.75rem;color:var(--emas);font-weight:600;letter-spacing:1px}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-150%);background:#fff;color:var(--teks);padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(20,50,43,.25);font-weight:600;display:flex;align-items:center;gap:10px;transition:transform .3s;z-index:9;max-width:90vw}
+.toast.tampil{transform:translate(-50%,0)}.toast.ok{background:var(--daun);color:#fff}.toast.gagal{background:#8E2F2F;color:#fff}
+.putar{width:16px;height:16px;border:2.5px solid var(--daun);border-top-color:transparent;border-radius:50%;animation:p .8s linear infinite}
+@keyframes p{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.toast{transition:none}.putar{animation:none}}
 .status{font-size:.85rem;color:var(--redup);margin-top:10px;min-height:1.2em}
 </style></head><body>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <header>
+  <div class="judul"><b>JADWAL WAKTU SHOLAT</b><span>READY ELECTRONIC</span></div>
   <div class="lok">Wilayah <b id="lokasi">belum dipilih</b></div>
   <div class="nama" id="berikut">—</div>
   <div class="hitung" id="hitung">--:--:--</div>
@@ -60,6 +68,9 @@ let daftarKota=[],jadwalBulan=ls.get('jadwal')||null,sudah=ls.get('sudah')||{},a
 const api=q=>fetch(GAS_URL+'?'+new URLSearchParams(q)).then(r=>r.json());
 const pad=n=>String(n).padStart(2,'0');
 const tglKunci=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+let tt;function toast(teks,jenis){const t=$('toast');clearTimeout(tt);
+  t.className='toast tampil '+(jenis||'');t.innerHTML=(jenis?(jenis==='ok'?'✓ ':'✕ '):'<span class="putar"></span>')+teks;
+  if(jenis)tt=setTimeout(()=>t.className='toast',2800);}
 const status=t=>$('status').textContent=t;
 
 async function muatKota(){
@@ -146,8 +157,11 @@ $('simpan').onclick=async()=>{
   const k=daftarKota.find(x=>x.lokasi.toLowerCase()===$('cari').value.trim().toLowerCase());
   if(!k)return status('Pilih kota dari daftar yang muncul saat mengetik.');
   atur={kota_id:k.id,kota_nama:k.lokasi,menit:$('menit').value,suara:$('suara').value};ls.set('atur',atur);
-  jadwalBulan=null;status('Menyimpan…');await muatJadwal();
-  api({action:'simpan',device,...atur}).then(r=>status(r.ok?'Pengaturan disimpan.':'Gagal menyimpan ke server: '+r.error)).catch(()=>status('Tersimpan di perangkat. Server tidak terjangkau.'));
+  const tb=$('simpan');tb.disabled=true;jadwalBulan=null;status('');toast('Menyimpan pengaturan…');
+  try{await muatJadwal();const r=await api({action:'simpan',device,...atur});
+    r.ok?toast('Pengaturan tersimpan','ok'):toast('Gagal menyimpan: '+r.error,'gagal');}
+  catch(e){toast('Tersimpan di perangkat, server tidak terjangkau','gagal')}
+  tb.disabled=false;
 };
 
 (async()=>{
