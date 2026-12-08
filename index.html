@@ -124,6 +124,7 @@ const NAMA={imsak:'Imsak',subuh:'Subuh',terbit:'Terbit',dhuha:'Dhuha',dzuhur:'Dz
 const WAJIB=['subuh','dzuhur','ashar','maghrib','isya'];
 const $=id=>document.getElementById(id);
 const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const KOTA_AWAL='KAB. SRAGEN';
 let device=ls.get('device')||('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));ls.set('device',device);
 let atur=ls.get('atur')||{kota_id:'',kota_nama:'',menit:10,suara:'1',imsak:'0',dhuha:'0'};
 let daftarKota=[],jadwalBulan=ls.get('jadwal')||null,sudah=ls.get('sudah')||{},actx;
@@ -310,6 +311,9 @@ $('simpan').onclick=async()=>{
   speechSynthesis?.getVoices();
   if(!atur.kota_id){try{const r=await api({action:'ambil',device});if(r.data){atur={...r.data,suara:r.data.suara?'1':'0',imsak:r.data.imsak?'1':'0',dhuha:r.data.dhuha?'1':'0'};ls.set('atur',atur)}}catch(e){}}
   $('cari').value=atur.kota_nama;$('menit').value=atur.menit;$('suara').value=atur.suara;$('imsak').value=atur.imsak||'0';$('dhuha').value=atur.dhuha||'0';isiKoreksi();
-  tampil();isiFormMasjid();tulisKode();if(!atur.kota_id)aturPanel(true);muatKota();muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
+  tampil();isiFormMasjid();tulisKode();const tungguKota=muatKota();
+  if(!atur.kota_id){await tungguKota;const k=daftarKota.find(x=>x.lokasi.toUpperCase()===KOTA_AWAL);
+    if(k){atur={...atur,kota_id:k.id,kota_nama:k.lokasi};ls.set('atur',atur);$('cari').value=k.lokasi;tulisKode()}else aturPanel(true)}
+  muatMasjid(true);setInterval(()=>muatMasjid(false),300000);if(location.hash==='#layar')bukaLayar();await muatJadwal();setInterval(detik,1000);detik();
 })();
 </script></body></html>
